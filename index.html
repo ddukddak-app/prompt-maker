@@ -1,0 +1,1548 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <!-- PWA: 홈 화면에 추가했을 때 앱처럼 보이게 -->
+  <meta name="theme-color" content="#171320">
+  <meta name="application-name" content="뚝딱 프롬프트">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="뚝딱 프롬프트">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+  <title>뚝딱 프롬프트</title>
+  <style>
+    /* 뚝딱 프롬프트 — 이 화면이 될 수 있는 것 셋:
+       1) 미술관 티켓 부스 (크림 벽, 금색 액자)
+       2) 인생네컷 포토부스 (짙은 잉크 커튼, 플래시 노랑·핑크)
+       3) 문구점 복사기 앞 (청록 복사용지, 빨간 스탬프)
+       고른 것: 인생네컷 포토부스. 사진을 '뽑아 쓰는' 프롬프트 티켓 화면이라서.
+       바탕은 라이트=낮의 인화지 크림(#FBF3E4)에 점박이 패턴, 다크=부스 안 잉크(#171320).
+       카드와 상세 시트는 플래시 맞은 인화지처럼 두 모드 모두 흰 종이(#FFFDF6)를 유지한다.
+       포인트는 플래시 노랑(#FFE14A), 핑크(#E1176B), 잉크(#1B1520). */
+
+    :root {
+      --ground: #FBF3E4;
+      --dot: #E8DBC3;
+      --text: #1B1520;
+      --quiet: #544C5E;
+      --faint: #6F6578;
+      --line: #E2D5BC;
+      --surface: #FFFDF6;
+      --ink: #1B1520;
+      --ink-opp: #FFF8E8;
+      --pop: #E1176B;
+      --pop-opp: #FFFFFF;
+      --flash: #FFE14A;
+      --link: #B80F56;
+      --bar-bg: rgba(251, 243, 228, .94);
+      --hero-bg: #171320;
+      /* 인화지(카드·시트) 안에서만 쓰는 고정 색 */
+      --p-ink: #1B1520;
+      --p-ink2: #544C60;
+      --p-ink3: #6A6178;
+      --p-line: #E6DAC3;
+      --p-soft: #F5EDDD;
+      --p-bg: #FFFDF6;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --ground: #171320;
+        --dot: #241E30;
+        --text: #FFF8E8;
+        --quiet: #CFC6DC;
+        --faint: #9E94AE;
+        --line: #352D45;
+        --surface: #221C2E;
+        --link: #FF7BAE;
+        --bar-bg: rgba(23, 19, 32, .94);
+      }
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      background: var(--ground) radial-gradient(var(--dot) 1px, transparent 1.3px) 0 0 / 20px 20px;
+      color: var(--text);
+      font-family: Pretendard, system-ui, -apple-system, "Noto Sans KR", sans-serif;
+      word-break: keep-all;
+      overflow-wrap: break-word;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: calc(40px + env(safe-area-inset-bottom));
+    }
+    body.no-scroll { overflow: hidden; }
+    button { font-family: inherit; cursor: pointer; }
+    :focus-visible { outline: none; }
+
+    .glyph { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+    .ticon { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+    .icn { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+    /* ── 히어로: 포토부스 안 ── */
+    .hero {
+      position: relative;
+      overflow: hidden;
+      width: min(1120px, calc(100% - 28px));
+      margin: 14px auto 0;
+      border-radius: 24px;
+      background: var(--hero-bg);
+      color: #FFF8E8;
+      padding: 20px 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 14px 30px rgba(23, 19, 32, .25);
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      right: -50px;
+      top: -80px;
+      width: 250px;
+      height: 250px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 225, 74, .34) 0%, rgba(255, 225, 74, 0) 70%);
+      pointer-events: none;
+    }
+    .hero-copy { flex: 1; min-width: 0; position: relative; z-index: 1; }
+    .hero h1 {
+      margin: 0;
+      font-family: Jua, Pretendard, sans-serif;
+      font-size: 34px;
+      line-height: 1.12;
+      letter-spacing: -0.01em;
+      color: #FFF8E8;
+    }
+    .hero-sub { margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: rgba(255, 248, 232, .86); }
+    .hero-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .13);
+      color: #FFF8E8;
+      line-height: 1.3;
+    }
+    .hero-badge .glyph { width: 14px; height: 14px; color: var(--flash); }
+    .hero-strip { width: 90px; height: 106px; flex: none; position: relative; z-index: 1; transform: rotate(3deg); }
+    @media (max-width: 410px) {
+      .hero h1 { font-size: 29px; }
+      .hero-strip { width: 70px; height: 84px; }
+      .hero { padding: 18px 15px; }
+    }
+
+    /* ── 붙박이 검색·필터 바 ── */
+    .bar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      margin-top: 12px;
+      padding: 10px 0 8px;
+      background: var(--bar-bg);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+    }
+    .bar-inner {
+      width: min(1120px, calc(100% - 28px));
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+    .search-row { display: flex; gap: 8px; align-items: center; min-width: 0; }
+    .search-wrap { position: relative; flex: 1; min-width: 0; }
+    .search-wrap > .glyph {
+      position: absolute;
+      left: 13px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 19px;
+      height: 19px;
+      color: var(--quiet);
+      pointer-events: none;
+    }
+    #search {
+      width: 100%;
+      height: 48px;
+      border-radius: 14px;
+      border: 1.5px solid var(--line);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 16px;
+      padding: 0 44px 0 42px;
+      outline: none;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    #search::placeholder { color: var(--faint); }
+    #search:focus { border-color: var(--pop); box-shadow: 0 0 0 3px rgba(225, 23, 107, .18); }
+    #search::-webkit-search-cancel-button { display: none; }
+    .search-clear {
+      position: absolute;
+      right: 2px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 44px;
+      height: 44px;
+      border: 0;
+      background: transparent;
+      color: var(--quiet);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+    }
+    .search-clear[hidden] { display: none; }
+    .random-btn {
+      flex: none;
+      height: 48px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 14px;
+      border-radius: 14px;
+      border: 0;
+      background: var(--pop);
+      color: var(--pop-opp);
+      font-weight: 800;
+      font-size: 15px;
+      white-space: nowrap;
+      transition: transform .1s ease;
+    }
+    .random-btn .glyph { width: 18px; height: 18px; }
+    .random-btn:active { transform: scale(.96); }
+    @media (max-width: 360px) {
+      .random-btn span { display: none; }
+      .random-btn { width: 48px; justify-content: center; padding: 0; }
+    }
+
+    .chips {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      min-width: 0;
+      padding: 2px 2px 6px;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip {
+      flex: none;
+      height: 44px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1.5px solid var(--line);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+      transition: transform .1s ease;
+    }
+    .chip:active { transform: scale(.97); }
+    .chip.active { background: var(--ink); border-color: var(--ink); color: var(--ink-opp); }
+    .chip.theme.active { background: var(--tc); border-color: var(--tc); color: #FFFFFF; }
+    @media (prefers-color-scheme: dark) {
+      .chip.active { background: var(--flash); border-color: var(--flash); color: #1B1520; }
+      .chip.theme.active { background: var(--tc); border-color: var(--tc); color: #FFFFFF; }
+    }
+
+    /* ── 목록 ── */
+    .wrap {
+      width: min(1120px, calc(100% - 28px));
+      margin: 0 auto;
+      padding-top: 12px;
+    }
+    .meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 0 2px 10px;
+    }
+    .result-meta { margin: 0; font-size: 13px; line-height: 1.45; color: var(--quiet); }
+    .text-btn {
+      flex: none;
+      border: 0;
+      background: transparent;
+      color: var(--link);
+      font-weight: 700;
+      font-size: 13px;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      padding: 8px 4px;
+      min-height: 44px;
+    }
+    .text-btn[hidden] { display: none; }
+
+    .grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 700px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; } }
+    @media (min-width: 1060px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+    .card {
+      background: var(--p-bg);
+      color: var(--p-ink);
+      border-radius: 18px;
+      padding: 14px 14px 12px;
+      border: 1px solid var(--p-line);
+      box-shadow: 0 2px 0 var(--p-line), 0 10px 22px rgba(40, 25, 20, .10);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      cursor: pointer;
+      transition: transform .12s ease, box-shadow .12s ease;
+      outline: none;
+    }
+    .card:hover { transform: translateY(-2px); box-shadow: 0 2px 0 var(--p-line), 0 16px 28px rgba(40, 25, 20, .16); }
+    .card:active { transform: scale(.995); }
+    .card:focus-visible { box-shadow: 0 0 0 3px var(--pop), 0 10px 22px rgba(40, 25, 20, .16); }
+    .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+
+    /* ── 예시 이미지 / 테마 컬러 포스터 ── */
+    .card-media, .theme-poster {
+      position: relative;
+      margin: 0;
+      width: 100%;
+      flex: none;
+      aspect-ratio: 4 / 3;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .card-media { background: #EDE3D2; }
+    .card-media img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
+    .preview-badge {
+      position: absolute;
+      left: 8px;
+      top: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(27, 21, 32, .84);
+      color: #FFF8E8;
+      font-size: 11.5px;
+      font-weight: 800;
+      line-height: 1.3;
+      padding: 4px 8px;
+      border-radius: 999px;
+      letter-spacing: .01em;
+    }
+    .preview-badge .glyph { width: 12px; height: 12px; color: var(--flash); }
+    .theme-poster {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 12px;
+      text-align: center;
+      color: #FFFFFF;
+      background:
+        radial-gradient(circle at 22% 18%, rgba(255, 255, 255, .20), transparent 46%),
+        linear-gradient(155deg, rgba(255, 255, 255, .10) 0%, rgba(0, 0, 0, .38) 100%),
+        var(--tc, #1B1520);
+    }
+    .poster-icon { width: 46px; height: 46px; stroke-width: 1.6; color: #FFFFFF; opacity: .92; }
+    .poster-label {
+      font-family: Jua, Pretendard, sans-serif;
+      font-size: 21px;
+      line-height: 1.2;
+      letter-spacing: -0.01em;
+      color: #FFFFFF;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+    }
+    .poster-tags { font-size: 12px; font-weight: 700; line-height: 1.35; color: rgba(255, 255, 255, .86); }
+
+    .sheet-media {
+      position: relative;
+      margin: 0;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #EFE7D8;
+      border: 1px solid var(--p-line);
+      display: flex;
+      justify-content: center;
+    }
+    .sheet-media[hidden] { display: none; }
+    .sheet-media img { display: block; max-width: 100%; max-height: 360px; width: auto; height: auto; object-fit: cover; }
+
+    .theme-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      max-width: 100%;
+      background: var(--tc, #1B1520);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 9px;
+      border-radius: 999px;
+      line-height: 1.25;
+    }
+    .fav-btn {
+      width: 44px;
+      height: 44px;
+      margin: -10px -10px -8px 0;
+      border: 0;
+      background: transparent;
+      color: #8B7F96;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      flex: none;
+    }
+    .fav-btn.on { color: #E1176B; }
+    .fav-btn.on .glyph { fill: currentColor; }
+    .fav-btn:active { transform: scale(.9); }
+    .card-title {
+      margin: 0;
+      font-family: Jua, Pretendard, sans-serif;
+      font-size: 21px;
+      line-height: 1.28;
+      color: var(--p-ink);
+      letter-spacing: -0.01em;
+    }
+    .card-desc { margin: 0; font-size: 14px; line-height: 1.5; color: var(--p-ink2); }
+    .card-blanks { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+    .blank-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      max-width: 100%;
+      min-width: 0;
+      background: var(--p-soft);
+      border-radius: 9px;
+      padding: 4px 8px;
+      font-size: 12.5px;
+      line-height: 1.35;
+    }
+    .bc-label { color: #6A6076; flex: none; }
+    .bc-val { font-weight: 700; color: var(--p-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+    .blank-chip.more { font-weight: 700; color: #6A6076; }
+    .card-lock {
+      margin: 2px 0 0;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      line-height: 1.4;
+      color: #5C5368;
+    }
+    .card-lock .glyph { width: 14px; height: 14px; color: #C9145F; }
+    .card-foot { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+    .copy-btn {
+      flex: 1;
+      min-width: 0;
+      height: 46px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--p-ink);
+      color: #FFF8E8;
+      font-size: 15px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform .1s ease, background .15s ease;
+    }
+    .copy-btn .icn { color: var(--flash); }
+    .copy-btn:active { transform: scale(.97); }
+    .copy-btn.done, .copy-big.done { background: #15803D; }
+    .card-more {
+      display: inline-flex;
+      align-items: center;
+      gap: 1px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #6A6076;
+      white-space: nowrap;
+    }
+    .card-more .glyph { width: 15px; height: 15px; }
+
+    .empty { text-align: center; padding: 44px 16px; color: var(--quiet); font-size: 15px; line-height: 1.7; }
+    .empty[hidden] { display: none; }
+
+    /* ── 상세 시트 ── */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(15, 10, 20, .55);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity .18s ease;
+      -webkit-backdrop-filter: blur(2px);
+      backdrop-filter: blur(2px);
+    }
+    .overlay.open { opacity: 1; }
+    .overlay[hidden] { display: none; }
+    .sheet {
+      position: relative;
+      width: 100%;
+      max-width: 660px;
+      max-height: 92vh;
+      max-height: 92dvh;
+      background: var(--p-bg);
+      color: var(--p-ink);
+      border-radius: 24px 24px 0 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 10px 44px rgba(0, 0, 0, .32);
+      transform: translateY(26px);
+      transition: transform .2s ease;
+      outline: none;
+    }
+    .overlay.open .sheet { transform: translateY(0); }
+    @media (min-width: 720px) {
+      .overlay { align-items: center; padding: 24px; }
+      .sheet { border-radius: 24px; max-height: 88vh; max-height: 88dvh; }
+    }
+    .sheet-grip { width: 42px; height: 5px; border-radius: 999px; background: #D8CCB6; margin: 8px auto 2px; flex: none; }
+    @media (min-width: 720px) { .sheet-grip { display: none; } }
+    .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px 4px 16px; flex: none; }
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border: 0;
+      background: transparent;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--p-ink2);
+      flex: none;
+    }
+    .icon-btn:active { background: var(--p-soft); }
+    .icon-btn.on { color: #E1176B; }
+    .icon-btn.on .glyph { fill: currentColor; }
+    .sheet-scroll {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 2px 16px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 0;
+      flex: 1;
+    }
+    .sheet h2 { margin: 0; font-family: Jua, Pretendard, sans-serif; font-size: 26px; line-height: 1.22; color: var(--p-ink); }
+    .sheet-desc { margin: -6px 0 0; font-size: 14.5px; line-height: 1.55; color: var(--p-ink2); }
+
+    .lock-banner {
+      display: flex;
+      gap: 9px;
+      align-items: flex-start;
+      background: #FDF0F5;
+      border: 1px solid #F3C3D7;
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+    .lock-banner .glyph { width: 18px; height: 18px; color: #B80F56; margin-top: 1px; }
+    .lock-banner b { display: block; font-size: 13px; color: #8E1246; }
+    .lock-banner span { display: block; font-size: 12.5px; line-height: 1.5; color: #5E3A4A; margin-top: 1px; }
+
+    .field-hint { margin: -2px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--p-ink3); }
+    .fields { display: flex; flex-direction: column; gap: 10px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field-label { font-size: 13px; font-weight: 800; color: var(--p-ink2); }
+    .field-input {
+      width: 100%;
+      height: 48px;
+      border-radius: 12px;
+      border: 1.5px solid var(--p-line);
+      background: #FFFFFF;
+      color: var(--p-ink);
+      font-family: inherit;
+      font-size: 16px;
+      padding: 0 12px;
+      outline: none;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    .field-input:focus { border-color: #E1176B; box-shadow: 0 0 0 3px rgba(225, 23, 107, .16); }
+    .select-wrap { position: relative; display: block; }
+    .select-wrap select { padding-right: 40px; cursor: pointer; }
+    .select-chev { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: 19px; height: 19px; color: var(--p-ink3); pointer-events: none; }
+
+    .preview-wrap { display: flex; flex-direction: column; gap: 6px; }
+    .preview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .preview-title { font-size: 13px; font-weight: 800; color: var(--p-ink2); }
+    .mini-btn {
+      border: 0;
+      background: transparent;
+      color: #8E1246;
+      font-size: 12.5px;
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      padding: 10px 4px;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
+    .preview-box { position: relative; border-radius: 14px; overflow: hidden; background: #201A28; min-height: 128px; }
+    .preview {
+      margin: 0;
+      padding: 12px 12px 14px;
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      line-height: 1.62;
+      color: #FFF1C9;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      max-height: 230px;
+      overflow-y: auto;
+      transition: filter .3s ease;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    .preview-wrap.veiled .preview { filter: blur(9px); pointer-events: none; -webkit-user-select: none; user-select: none; }
+    .veil {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-align: center;
+      padding: 14px;
+      background: rgba(32, 26, 40, .86);
+      color: #FFF8E8;
+    }
+    .veil[hidden] { display: none; }
+    .preview-wrap.counting .veil { background: rgba(32, 26, 40, .92); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+    .veil-count { font-family: Jua, Pretendard, sans-serif; font-size: 58px; line-height: 1; color: var(--flash); }
+    .veil-text { margin: 0; font-size: 13px; font-weight: 700; color: #FFF8E8; }
+    .veil-done { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .veil-done .glyph { width: 28px; height: 28px; color: var(--flash); }
+    .veil-done b { font-size: 15px; }
+    .veil-done p { margin: 0; font-size: 12.5px; line-height: 1.55; color: rgba(255, 248, 232, .86); }
+    .veil-btn {
+      margin-top: 4px;
+      height: 44px;
+      padding: 0 18px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(255, 248, 232, .55);
+      background: transparent;
+      color: #FFF8E8;
+      font-weight: 800;
+      font-size: 14px;
+    }
+    .veil-btn:active { transform: scale(.97); }
+
+    .preview-tip { margin: 0; font-size: 12px; line-height: 1.5; color: var(--p-ink3); }
+
+    .manual-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: #FFF6E5;
+      border: 1px solid #EAD6A8;
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+    .manual-copy[hidden] { display: none; }
+    .manual-hint { margin: 0; font-size: 12.5px; line-height: 1.5; color: #6B4A1E; }
+    .manual-text {
+      width: 100%;
+      min-height: 112px;
+      border-radius: 10px;
+      border: 1.5px solid #E0CBA0;
+      background: #FFFFFF;
+      color: #1B1520;
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      line-height: 1.55;
+      padding: 8px;
+      resize: vertical;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    .manual-select {
+      align-self: flex-start;
+      height: 44px;
+      padding: 0 14px;
+      border-radius: 12px;
+      border: 0;
+      background: #1B1520;
+      color: #FFF8E8;
+      font-weight: 800;
+      font-size: 13.5px;
+    }
+    .manual-select:active { transform: scale(.97); }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--p-soft);
+      border-radius: 14px;
+      padding: 10px 8px 10px 12px;
+    }
+    .toggle-row b { display: block; font-size: 14px; color: var(--p-ink); }
+    .toggle-row small { display: block; font-size: 12px; line-height: 1.5; color: var(--p-ink2); margin-top: 2px; }
+    .switch { flex: none; width: 58px; height: 44px; border: 0; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 12px; }
+    .switch .knob { position: relative; width: 52px; height: 30px; border-radius: 999px; background: #C7BCA9; transition: background .15s ease; display: block; }
+    .switch .knob::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
+      transition: transform .15s ease;
+    }
+    .switch[aria-checked="true"] .knob { background: #E1176B; }
+    .switch[aria-checked="true"] .knob::after { transform: translateX(22px); }
+    .switch:focus-visible .knob { box-shadow: 0 0 0 3px rgba(225, 23, 107, .3); }
+
+    .sheet-foot {
+      flex: none;
+      padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+      background: var(--p-bg);
+      border-top: 1px solid var(--p-line);
+    }
+    .copy-big {
+      width: 100%;
+      height: 56px;
+      border: 0;
+      border-radius: 16px;
+      background: #1B1520;
+      color: #FFF8E8;
+      font-size: 17px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform .1s ease, background .15s ease;
+    }
+    .copy-big .icn { width: 21px; height: 21px; color: var(--flash); }
+    .copy-big:active { transform: scale(.98); }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(26px + env(safe-area-inset-bottom));
+      transform: translate(-50%, 14px);
+      background: #1B1520;
+      color: #FFF8E8;
+      border: 1px solid rgba(255, 255, 255, .16);
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.4;
+      padding: 12px 18px;
+      border-radius: 999px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, .3);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .18s ease, transform .18s ease;
+      z-index: 90;
+      max-width: calc(100vw - 32px);
+      text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 테마 아이콘 + 복사 아이콘 (외부 로드 없음) -->
+  <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="ti-art" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16.5l5-5 4 4 3-3 6 6"/><circle cx="8.5" cy="8.5" r="1.5"/></symbol>
+      <symbol id="ti-history" viewBox="0 0 24 24"><path d="M4 18h16M5 18l-2-9 6 4 3-7 3 7 6-4-2 9"/></symbol>
+      <symbol id="ti-ink" viewBox="0 0 24 24"><path d="M12 3l6 7-6 11-6-11 6-7z"/><path d="M12 4v10"/><circle cx="12" cy="14.5" r="1.3"/></symbol>
+      <symbol id="ti-press" viewBox="0 0 24 24"><rect x="3" y="5" width="15" height="15" rx="2"/><path d="M18 8h2a1 1 0 0 1 1 1v8.5a2.5 2.5 0 0 1-2.5 2.5H6"/><path d="M6.5 9h8M6.5 12.5h8M6.5 16h5"/></symbol>
+      <symbol id="ti-tv" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 3l4 4 4-4"/><circle cx="12" cy="13.5" r="2.4"/></symbol>
+      <symbol id="ti-goods" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="11" rx="1.5"/><path d="M3 12.5h18M12 9v11M12 9c-2.6 0-4.2-1-4.2-2.7C7.8 5 9.6 4.6 12 9c2.4-4.4 4.2-4 4.2-2.7C16.2 8 14.6 9 12 9z"/></symbol>
+      <symbol id="ti-toon" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/></symbol>
+      <symbol id="ti-mini" viewBox="0 0 24 24"><circle cx="12" cy="10" r="7"/><path d="M8.5 20h7M9.5 15.5L11 20M14.5 15.5L13 20M9.5 11.5c1-2 2.5-2 3-3.5"/></symbol>
+      <symbol id="ti-crew" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.5 2.5-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.3c2.8.4 4.5 2.3 4.5 5.7"/></symbol>
+      <symbol id="ti-card" viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="13.5" rx="2"/><circle cx="12" cy="13" r="3.2"/><path d="M8.5 6.5L10 4.5h4l1.5 2"/></symbol>
+      <symbol id="ti-pet" viewBox="0 0 24 24"><circle cx="7" cy="9" r="1.7"/><circle cx="12" cy="6.5" r="1.7"/><circle cx="17" cy="9" r="1.7"/><path d="M12 11c3.2 0 5.5 2.4 5.5 4.8 0 2-1.6 3.2-3.4 2.6-1.4-.5-2.8-.5-4.2 0-1.8.6-3.4-.6-3.4-2.6C6.5 13.4 8.8 11 12 11z"/></symbol>
+      <symbol id="ti-scene" viewBox="0 0 24 24"><path d="M3 16v-4l2.4-5h8.2L18 12l2.5 1.2V16h-2"/><path d="M3 16h2M9.5 16h4.5M17.5 16H19"/><circle cx="7" cy="16" r="2"/><circle cx="16" cy="16" r="2"/></symbol>
+      <symbol id="ti-japan" viewBox="0 0 24 24"><path d="M3 5c6 1.3 12 1.3 18 0"/><path d="M5 8.5h14"/><path d="M7 5.8V19M17 5.8V19"/><path d="M12 6.6v1.9"/><path d="M9 12h6"/></symbol>
+      <symbol id="ic-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+      <symbol id="glyph-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></symbol>
+      <symbol id="glyph-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+      <symbol id="glyph-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></symbol>
+      <symbol id="glyph-x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+      <symbol id="glyph-repeat" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></symbol>
+      <symbol id="glyph-heart" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></symbol>
+      <symbol id="glyph-chevron-right" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
+      <symbol id="glyph-chevron-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+      <symbol id="glyph-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 12.5l2.7 2.7L16 9.5"/></symbol>
+    </defs>
+  </svg>
+
+  <header class="hero">
+    <div class="hero-copy">
+      <h1>뚝딱 프롬프트</h1>
+      <p class="hero-sub">사진 한 장 올리고, 예시 이미지를 보고 고른 뒤 프롬프트를 복사해 붙여넣으면 끝! 내 사진이 130가지 콘셉트로 뚝딱 변해요.</p>
+      <div class="hero-badges">
+        <span class="hero-badge"><svg class="glyph" aria-hidden="true"><use href="#glyph-image"></use></svg>예시 이미지 130개 · 13테마 × 10</span>
+        <span class="hero-badge"><svg class="glyph" aria-hidden="true"><use href="#glyph-lock"></use></svg>얼굴·원본 100% 고정</span>
+      </div>
+    </div>
+    <svg class="hero-strip" viewBox="0 0 100 118" aria-hidden="true">
+      <g transform="rotate(-7 30 30)">
+        <rect x="6" y="10" width="42" height="52" rx="4" fill="#FFFDF6"/>
+        <rect x="10" y="14" width="34" height="34" rx="2" fill="#6D28D9"/>
+        <path d="M15 40l6-7 5 5 4-4 8 8z" fill="#FFE14A" opacity=".9"/>
+        <rect x="10" y="52" width="22" height="4" rx="2" fill="#D9CCB4"/>
+      </g>
+      <g transform="rotate(5 70 60)">
+        <rect x="48" y="30" width="42" height="52" rx="4" fill="#FFFDF6"/>
+        <rect x="52" y="34" width="34" height="34" rx="2" fill="#BE185D"/>
+        <circle cx="69" cy="48" r="8" fill="#FFF8E8"/>
+        <path d="M58 64c4-7 9-7 11-2 2-5 7-5 11 2z" fill="#FFE14A"/>
+        <rect x="52" y="72" width="24" height="4" rx="2" fill="#D9CCB4"/>
+      </g>
+      <g transform="rotate(-3 50 90)">
+        <rect x="26" y="58" width="42" height="52" rx="4" fill="#FFFDF6"/>
+        <rect x="30" y="62" width="34" height="34" rx="2" fill="#0F766E"/>
+        <circle cx="47" cy="76" r="7" fill="#FFE14A"/>
+        <path d="M36 95l7-9 5 6 4-5 9 8z" fill="#FFF8E8" opacity=".85"/>
+      </g>
+    </svg>
+  </header>
+
+  <div class="bar">
+    <div class="bar-inner">
+      <div class="search-row">
+        <div class="search-wrap">
+          <svg class="glyph" aria-hidden="true"><use href="#glyph-search"></use></svg>
+          <input id="search" type="search" inputmode="search" enterkeyhint="search" placeholder="제목·테마·태그 검색 (예: 어진, 뉴스, 반려동물)" autocomplete="off" aria-label="프롬프트 검색">
+          <button id="searchClear" class="search-clear" type="button" hidden aria-label="검색 지우기"><svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg></button>
+        </div>
+        <button id="randomBtn" class="random-btn" type="button" aria-label="랜덤으로 하나 뽑기"><svg class="glyph" aria-hidden="true"><use href="#glyph-repeat"></use></svg><span>랜덤 뽑기</span></button>
+      </div>
+      <div class="chips" id="chips" role="tablist" aria-label="테마 필터"></div>
+    </div>
+  </div>
+
+  <main class="wrap">
+    <div class="meta-row">
+      <p class="result-meta" id="resultMeta" aria-live="polite"></p>
+      <button class="text-btn" id="clearFilters" type="button" hidden>필터 초기화</button>
+    </div>
+    <div class="grid" id="grid"></div>
+    <p class="empty" id="empty" hidden>조건에 맞는 프롬프트가 없어요.<br>검색어를 바꾸거나 필터 초기화를 눌러 보세요.</p>
+  </main>
+
+  <div class="overlay" id="overlay" hidden>
+    <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" tabindex="-1">
+      <div class="sheet-grip" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <span class="theme-pill" id="sheetPill"></span>
+        <div style="display:flex;align-items:center;gap:2px">
+          <button class="icon-btn" id="sheetFav" type="button" aria-pressed="false" aria-label="즐겨찾기 추가"><svg class="glyph" aria-hidden="true"><use href="#glyph-heart"></use></svg></button>
+          <button class="icon-btn" id="sheetClose" type="button" aria-label="닫기"><svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg></button>
+        </div>
+      </div>
+      <div class="sheet-scroll" id="sheetScroll">
+        <h2 id="sheetTitle"></h2>
+        <p class="sheet-desc" id="sheetDesc"></p>
+
+        <figure class="sheet-media" id="sheetMedia" hidden>
+          <img id="sheetImg" alt="" decoding="async">
+          <figcaption class="preview-badge"><svg class="glyph" aria-hidden="true"><use href="#glyph-image"></use></svg>예시</figcaption>
+        </figure>
+
+        <div class="lock-banner">
+          <svg class="glyph" aria-hidden="true"><use href="#glyph-lock"></use></svg>
+          <div>
+            <b id="lockTitle">원본 100% 고정 규칙 내장</b>
+            <span id="lockText"></span>
+          </div>
+        </div>
+
+        <p class="field-hint">빈칸을 한글로 바꿔 보세요. 그림 안에 들어갈 글자는 따옴표 안에 그대로 그려져요.</p>
+        <div class="fields" id="fields"></div>
+
+        <div class="preview-wrap" id="previewWrap">
+          <div class="preview-head">
+            <span class="preview-title">완성 프롬프트 미리보기</span>
+            <button class="mini-btn" id="resetFields" type="button">예시로 되돌리기</button>
+          </div>
+          <div class="preview-box">
+            <pre id="preview" class="preview" tabindex="0" aria-label="완성 프롬프트 미리보기"></pre>
+            <div class="veil" id="veil" hidden></div>
+          </div>
+          <p class="preview-tip">복사 버튼이 안 먹히면 미리보기 글을 길게 눌러 직접 복사해도 돼요.</p>
+        </div>
+
+        <div class="manual-copy" id="manualCopy" hidden>
+          <p class="manual-hint">이 화면에서는 자동 복사가 막혔어요. 아래 글을 길게 눌러 전체 선택한 뒤 복사해 주세요.</p>
+          <textarea id="manualText" class="manual-text" readonly rows="5" aria-label="복사할 프롬프트 글"></textarea>
+          <button type="button" class="manual-select" id="manualSelect">전체 선택</button>
+        </div>
+
+        <div class="toggle-row">
+          <div>
+            <b>복사 후 자동 초기화</b>
+            <small>복사하면 3초 뒤 미리보기가 가려지고, 빈칸이 예시로 돌아가요. 끄면 계속 볼 수 있어요.</small>
+          </div>
+          <button class="switch" id="autoSwitch" type="button" role="switch" aria-checked="true" aria-label="복사 후 자동 초기화"><span class="knob"></span></button>
+        </div>
+      </div>
+      <div class="sheet-foot">
+        <button class="copy-big" id="copyBig" type="button"><svg class="icn" aria-hidden="true"><use href="#ic-copy"></use></svg><span data-label>완성 프롬프트 복사하기</span></button>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="prompts.js"></script>
+  <script src="preview-data-1.js"></script>
+  <script src="preview-data-2.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      var THEMES = window.PROMPT_THEMES || [];
+      var TEMPLATES = window.PROMPT_TEMPLATES || [];
+      var THEME_BY_ID = {};
+      THEMES.forEach(function (t) { THEME_BY_ID[t.id] = t; });
+      var PERSON_THEMES = {};
+      THEMES.slice(0, 11).forEach(function (t) { PERSON_THEMES[t.id] = true; });
+      var FAV_PREFIX = "fav_";
+      var AUTO_KEY = "setting_autoreset";
+      var TOTAL = TEMPLATES.length;
+      var WITH_PREVIEW = TEMPLATES.filter(function (t) { return !!t.preview; }).length;
+
+      function $(sel) { return document.querySelector(sel); }
+      function previewSrc(t) {
+        var map = window.PROMPT_PREVIEW_DATA || {};
+        return (t.preview && map[t.preview]) || t.preview;
+      }
+      function esc(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+        });
+      }
+
+      /* ── 데이터 도우미 ── */
+      function sanitizeForJson(v) {
+        return String(v == null ? "" : v)
+          .replace(/\\/g, "/")
+          .replace(/"/g, "'")
+          .replace(/[\r\n\t]+/g, " ")
+          .trim();
+      }
+      function defaultsOf(t) {
+        var o = {};
+        t.fields.forEach(function (f) { o[f.key] = f.def; });
+        return o;
+      }
+      function displayVal(f, v) {
+        if (f.options) {
+          var hit = null;
+          f.options.forEach(function (o) { if (o.v === v) hit = o; });
+          return hit ? hit.l : v;
+        }
+        return v;
+      }
+      function renderPrompt(t, values) {
+        var keys = {};
+        t.fields.forEach(function (f) { keys[f.key] = true; });
+        return t.tpl.replace(/\{([a-zA-Z0-9_]+)\}/g, function (m, k) {
+          return keys[k] ? sanitizeForJson(values[k]) : m;
+        });
+      }
+
+      /* ── 저장값 ── */
+      function readFav(id) {
+        try { return localStorage.getItem(FAV_PREFIX + id) === "1"; } catch (e) { return false; }
+      }
+      function writeFav(id, on) {
+        try {
+          if (on) localStorage.setItem(FAV_PREFIX + id, "1");
+          else localStorage.removeItem(FAV_PREFIX + id);
+        } catch (e) {}
+      }
+      function countFav() {
+        var n = 0;
+        TEMPLATES.forEach(function (t) { if (readFav(t.id)) n += 1; });
+        return n;
+      }
+      var autoReset = true;
+      try { autoReset = localStorage.getItem(AUTO_KEY) !== "0"; } catch (e) {}
+      function writeAuto() {
+        try { localStorage.setItem(AUTO_KEY, autoReset ? "1" : "0"); } catch (e) {}
+      }
+
+      /* ── 상태 ── */
+      var filterTheme = "all";
+      var query = "";
+      var current = null;
+      var currentValues = {};
+      var countTimer = null;
+      var closeTimer = null;
+
+      /* ── 토스트 ── */
+      var toastTimer = null;
+      function showToast(msg) {
+        var el = $("#toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.classList.remove("show"); }, 2400);
+      }
+
+      /* ── 클립보드 ──
+         이 화면(앱 웹뷰)의 브라우저 클립보드 API 는 동작하지 않아 쓰지 않는다.
+         임시 textarea 선택 + execCommand('copy') 를 먼저 시도하고,
+         막히면 미리보기/안내 글을 길게 눌러 직접 복사하도록 안내한다. */
+      function copyPrompt(text) {
+        return new Promise(function (resolve) {
+          resolve(!!legacyCopy(text));
+        });
+      }
+      function showManualCopy(text) {
+        var box = document.querySelector("#manualCopy");
+        var ta = document.querySelector("#manualText");
+        if (!box || !ta) return;
+        ta.value = text;
+        box.hidden = false;
+        try { box.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) {}
+        try { ta.focus(); ta.select(); ta.setSelectionRange(0, text.length); } catch (e) {}
+      }
+      function hideManualCopy() {
+        var box = document.querySelector("#manualCopy");
+        var ta = document.querySelector("#manualText");
+        if (ta) ta.value = "";
+        if (box) box.hidden = true;
+      }
+      function legacyCopy(text) {
+        try {
+          var ta = document.createElement("textarea");
+          ta.value = text;
+          ta.setAttribute("readonly", "");
+          ta.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0;";
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          try { ta.setSelectionRange(0, text.length); } catch (e) {}
+          var ok = document.execCommand("copy");
+          document.body.removeChild(ta);
+          return ok;
+        } catch (e) { return false; }
+      }
+      function flashLabel(btn, label) {
+        var span = btn.querySelector("[data-label]");
+        if (!span) return;
+        if (!btn.dataset.orig) btn.dataset.orig = span.textContent;
+        if (btn._flashTimer) clearTimeout(btn._flashTimer);
+        span.textContent = label;
+        btn.classList.add("done");
+        btn._flashTimer = setTimeout(function () {
+          span.textContent = btn.dataset.orig;
+          btn.classList.remove("done");
+        }, 1600);
+      }
+
+      /* ── 필터 칩 ── */
+      function renderChips() {
+        var html = "";
+        html += '<button class="chip" type="button" role="tab" data-filter="all">전체 ' + TOTAL + '</button>';
+        THEMES.forEach(function (th) {
+          html += '<button class="chip theme" type="button" role="tab" data-filter="' + th.id + '" style="--tc:' + th.color + '">' +
+            '<svg class="ticon" aria-hidden="true"><use href="#' + th.icon + '"></use></svg>' + esc(th.name) + "</button>";
+        });
+        html += '<button class="chip" type="button" role="tab" data-filter="fav">' +
+          '<svg class="glyph" style="width:16px;height:16px" aria-hidden="true"><use href="#glyph-heart"></use></svg>즐겨찾기<span class="chip-count"></span></button>';
+        $("#chips").innerHTML = html;
+        updateChipState();
+      }
+      function updateChipState() {
+        var chips = document.querySelectorAll("#chips .chip");
+        Array.prototype.forEach.call(chips, function (c) {
+          var on = c.getAttribute("data-filter") === filterTheme;
+          c.classList.toggle("active", on);
+          c.setAttribute("aria-selected", on ? "true" : "false");
+        });
+        var fc = document.querySelector("#chips .chip[data-filter='fav'] .chip-count");
+        if (fc) { var n = countFav(); fc.textContent = n ? " " + n : ""; }
+      }
+      $("#chips").addEventListener("click", function (e) {
+        var btn = e.target.closest(".chip");
+        if (!btn) return;
+        filterTheme = btn.getAttribute("data-filter");
+        updateChipState();
+        renderGrid();
+        var active = document.querySelector("#chips .chip.active");
+        if (active && active.scrollIntoView) {
+          try { active.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); } catch (err) {}
+        }
+      });
+
+      /* ── 목록 ── */
+      function filtered() {
+        var q = query.trim().toLowerCase();
+        return TEMPLATES.filter(function (t) {
+          if (filterTheme === "fav" && !readFav(t.id)) return false;
+          if (filterTheme !== "all" && filterTheme !== "fav" && t.theme !== filterTheme) return false;
+          if (!q) return true;
+          var th = THEME_BY_ID[t.theme];
+          var hay = [t.title, t.desc, th ? th.name : "", t.id].concat(t.tags).concat(t.fields.map(function (f) { return f.label + " " + f.def; })).join(" ").toLowerCase();
+          return hay.indexOf(q) !== -1;
+        });
+      }
+
+      function mediaHtml(t, th) {
+        if (t.preview) {
+          return '<figure class="card-media">' +
+            '<img src="' + previewSrc(t) + '" alt="' + esc(t.title) + ' 예시 이미지" loading="lazy" decoding="async">' +
+            '<figcaption class="preview-badge"><svg class="glyph" aria-hidden="true"><use href="#glyph-image"></use></svg>예시</figcaption>' +
+            "</figure>";
+        }
+        var tags = (t.tags || []).slice(0, 2).join(" · ");
+        return '<div class="theme-poster" style="--tc:' + th.color + '" aria-hidden="true">' +
+          '<svg class="glyph poster-icon"><use href="#' + th.icon + '"></use></svg>' +
+          '<b class="poster-label">' + esc(th.name) + "</b>" +
+          '<span class="poster-tags">' + esc(tags) + "</span>" +
+          "</div>";
+      }
+
+      function cardHtml(t) {
+        var th = THEME_BY_ID[t.theme];
+        var person = !!PERSON_THEMES[t.theme];
+        var fav = readFav(t.id);
+        var lockLabel = !person ? "원본 100% 고정" : (t.group ? "단체 얼굴 100% 고정" : "내 얼굴 100% 고정");
+        var extraLock = t.dual ? (person ? " · 이중 등장도 같은 주인공" : " · 여러 컷 모두 같은 피사체") : "";
+        var chips = t.fields.slice(0, 2).map(function (f) {
+          return '<span class="blank-chip"><span class="bc-label">' + esc(f.label) + '</span><span class="bc-val">' + esc(displayVal(f, f.def)) + "</span></span>";
+        }).join("");
+        var more = t.fields.length > 2 ? '<span class="blank-chip more">+' + (t.fields.length - 2) + "</span>" : "";
+        return '<article class="card" data-id="' + t.id + '" tabindex="0" role="button" aria-label="' + esc(t.title) + ' 상세 열기">' +
+          '<div class="card-top">' +
+            '<span class="theme-pill" style="--tc:' + th.color + '"><svg class="ticon" aria-hidden="true"><use href="#' + th.icon + '"></use></svg>' + esc(th.name) + "</span>" +
+            '<button class="fav-btn' + (fav ? " on" : "") + '" type="button" data-fav="' + t.id + '" aria-pressed="' + fav + '" aria-label="' + (fav ? "즐겨찾기 해제" : "즐겨찾기 추가") + '"><svg class="glyph" aria-hidden="true"><use href="#glyph-heart"></use></svg></button>' +
+          "</div>" +
+          mediaHtml(t, th) +
+          '<h3 class="card-title">' + esc(t.title) + "</h3>" +
+          '<p class="card-desc">' + esc(t.desc) + "</p>" +
+          '<div class="card-blanks">' + chips + more + "</div>" +
+          '<p class="card-lock"><svg class="glyph" aria-hidden="true"><use href="#glyph-lock"></use></svg>' + lockLabel + extraLock + "</p>" +
+          '<div class="card-foot">' +
+            '<button class="copy-btn" type="button" data-copy="' + t.id + '"><svg class="icn" aria-hidden="true"><use href="#ic-copy"></use></svg><span data-label>바로 복사</span></button>' +
+            '<span class="card-more" aria-hidden="true">빈칸 바꾸기<svg class="glyph" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg></span>' +
+          "</div>" +
+        "</article>";
+      }
+
+      function renderGrid() {
+        var list = filtered();
+        $("#grid").innerHTML = list.map(cardHtml).join("");
+        $("#empty").hidden = list.length > 0;
+        var isFiltered = filterTheme !== "all" || query.trim() !== "";
+        var label = "";
+        if (query.trim()) label = '검색 "' + query.trim() + '"';
+        else if (filterTheme === "fav") label = "즐겨찾기";
+        else if (filterTheme !== "all") label = THEME_BY_ID[filterTheme].name;
+        $("#resultMeta").textContent = isFiltered
+          ? label + " · " + list.length + "개"
+          : "전체 " + list.length + "개 · 예시 이미지 " + WITH_PREVIEW + "개 · 카드를 눌러 빈칸을 바꾸고, 바로 복사하세요";
+        $("#clearFilters").hidden = !isFiltered;
+      }
+
+      function findByDom(el) {
+        var card = el.closest(".card");
+        if (!card) return null;
+        var id = card.getAttribute("data-id");
+        for (var i = 0; i < TEMPLATES.length; i++) if (TEMPLATES[i].id === id) return TEMPLATES[i];
+        return null;
+      }
+      function findById(id) {
+        for (var i = 0; i < TEMPLATES.length; i++) if (TEMPLATES[i].id === id) return TEMPLATES[i];
+        return null;
+      }
+
+      $("#grid").addEventListener("click", function (e) {
+        var favBtn = e.target.closest(".fav-btn");
+        if (favBtn) {
+          e.stopPropagation();
+          toggleFav(favBtn.getAttribute("data-fav"), favBtn);
+          return;
+        }
+        var copyBtn = e.target.closest(".copy-btn");
+        if (copyBtn) {
+          e.stopPropagation();
+          var t = findById(copyBtn.getAttribute("data-copy"));
+          if (t) copyFromCard(t, copyBtn);
+          return;
+        }
+        var card = e.target.closest(".card");
+        if (card) {
+          var tc = findByDom(card);
+          if (tc) openSheet(tc);
+        }
+      });
+      $("#grid").addEventListener("keydown", function (e) {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        if (e.target.classList && e.target.classList.contains("card")) {
+          e.preventDefault();
+          var t = findById(e.target.getAttribute("data-id"));
+          if (t) openSheet(t);
+        }
+      });
+
+      function toggleFav(id, btnEl) {
+        var next = !readFav(id);
+        writeFav(id, next);
+        if (btnEl) {
+          btnEl.classList.toggle("on", next);
+          btnEl.setAttribute("aria-pressed", next ? "true" : "false");
+          btnEl.setAttribute("aria-label", next ? "즐겨찾기 해제" : "즐겨찾기 추가");
+        }
+        showToast(next ? "즐겨찾기에 담았어요" : "즐겨찾기에서 뺐어요");
+        updateChipState();
+        if (filterTheme === "fav") renderGrid();
+        if (current && current.id === id) syncSheetFav();
+      }
+
+      function copyFromCard(t, btn) {
+        var text = renderPrompt(t, defaultsOf(t));
+        copyPrompt(text).then(function (ok) {
+          if (ok) {
+            flashLabel(btn, "복사 완료!");
+            showToast("복사했어요! 빈칸은 카드를 눌러 바꿀 수 있어요");
+          } else {
+            openSheet(t);
+            showManualCopy(text);
+            showToast("자동 복사가 막혀서 카드를 열었어요. 글을 길게 눌러 복사해 주세요.");
+          }
+        });
+      }
+
+      /* ── 검색 ── */
+      var searchEl = $("#search");
+      searchEl.addEventListener("input", function () {
+        query = searchEl.value;
+        $("#searchClear").hidden = !query;
+        renderGrid();
+      });
+      $("#searchClear").addEventListener("click", function () {
+        searchEl.value = "";
+        query = "";
+        $("#searchClear").hidden = true;
+        renderGrid();
+        searchEl.focus();
+      });
+      $("#clearFilters").addEventListener("click", function () {
+        filterTheme = "all";
+        query = "";
+        searchEl.value = "";
+        $("#searchClear").hidden = true;
+        updateChipState();
+        renderGrid();
+        var allChip = document.querySelector("#chips .chip[data-filter='all']");
+        if (allChip && allChip.scrollIntoView) {
+          try { allChip.scrollIntoView({ block: "nearest", inline: "start" }); } catch (err) {}
+        }
+      });
+      $("#randomBtn").addEventListener("click", function () {
+        var pool = filtered();
+        if (!pool.length) pool = TEMPLATES;
+        if (!pool.length) return;
+        var t = pool[Math.floor(Math.random() * pool.length)];
+        openSheet(t);
+      });
+
+      /* ── 상세 시트 ── */
+      var overlay = $("#overlay");
+      var sheet = $("#sheet");
+      var previewWrap = $("#previewWrap");
+      var veil = $("#veil");
+      var previewEl = $("#preview");
+      var fieldsEl = $("#fields");
+      var autoSwitch = $("#autoSwitch");
+
+      function lockTextFor(t) {
+        var person = !!PERSON_THEMES[t.theme];
+        if (!person) return "업로드한 사진 속 피사체(반려동물·음식·자동차·사물·풍경)의 형태·색·특징·표시를 그대로 유지하고, 다른 피사체로 바꾸지 않아요.";
+        if (t.group) return "업로드한 단체 사진 속 모든 사람의 얼굴을 그대로 유지해요. 다른 사람이 끼어들지 않아요.";
+        if (t.dual) return "사진·그림 속 인물과 그 밖의 인물 모두, 업로드한 사진 속 바로 그 사람으로 고정돼요. 다른 사람이나 유명인 얼굴로 바뀌지 않아요.";
+        return "업로드한 사진 속 얼굴·눈·머리카락·표정을 그대로 유지해요. 다른 사람이나 유명인 얼굴로 바뀌지 않아요.";
+      }
+      function lockTitleFor(t) {
+        var person = !!PERSON_THEMES[t.theme];
+        if (!person) return "원본 피사체 100% 고정 규칙 내장";
+        if (t.group) return "단체 얼굴 100% 고정 규칙 내장";
+        if (t.dual) return "이중 등장 얼굴 100% 고정 규칙 내장";
+        return "내 얼굴 100% 고정 규칙 내장";
+      }
+
+      function fillSheetMedia(t) {
+        var media = $("#sheetMedia");
+        var img = $("#sheetImg");
+        if (!media || !img) return;
+        if (t.preview) {
+          img.src = previewSrc(t);
+          img.alt = t.title + " 예시 이미지";
+          media.hidden = false;
+        } else {
+          img.removeAttribute("src");
+          img.alt = "";
+          media.hidden = true;
+        }
+      }
+
+      function fillSheetHeader() {
+        var t = current;
+        var th = THEME_BY_ID[t.theme];
+        var pill = $("#sheetPill");
+        pill.style.setProperty("--tc", th.color);
+        pill.innerHTML = '<svg class="ticon" aria-hidden="true"><use href="#' + th.icon + '"></use></svg>' + esc(th.name);
+        $("#sheetTitle").textContent = t.title;
+        $("#sheetDesc").textContent = t.desc;
+        $("#lockTitle").textContent = lockTitleFor(t);
+        $("#lockText").textContent = lockTextFor(t);
+        syncSheetFav();
+      }
+      function syncSheetFav() {
+        var btn = $("#sheetFav");
+        if (!current) return;
+        var on = readFav(current.id);
+        btn.classList.toggle("on", on);
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+        btn.setAttribute("aria-label", on ? "즐겨찾기 해제" : "즐겨찾기 추가");
+      }
+
+      function buildFields() {
+        var html = current.fields.map(function (f, i) {
+          var id = "fld-" + i;
+          if (f.options) {
+            var opts = f.options.map(function (o) {
+              return '<option value="' + esc(o.v) + '"' + (o.v === currentValues[f.key] ? " selected" : "") + ">" + esc(o.l) + "</option>";
+            }).join("");
+            return '<label class="field" for="' + id + '"><span class="field-label">' + esc(f.label) + "</span>" +
+              '<span class="select-wrap"><select id="' + id + '" class="field-input" data-key="' + f.key + '">' + opts + "</select>" +
+              '<svg class="glyph select-chev" aria-hidden="true"><use href="#glyph-chevron-down"></use></svg></span></label>';
+          }
+          return '<label class="field" for="' + id + '"><span class="field-label">' + esc(f.label) + "</span>" +
+            '<input id="' + id + '" class="field-input" type="text" data-key="' + f.key + '" value="' + esc(currentValues[f.key]) + '" placeholder="' + esc(f.def) + '" autocomplete="off" spellcheck="false"></label>';
+        }).join("");
+        fieldsEl.innerHTML = html;
+      }
+
+      function updatePreview() {
+        if (!current) return;
+        previewEl.textContent = renderPrompt(current, currentValues);
+      }
+
+      function clearVeil() {
+        if (countTimer) { clearInterval(countTimer); countTimer = null; }
+        previewWrap.classList.remove("counting", "veiled");
+        veil.hidden = true;
+        veil.innerHTML = "";
+      }
+
+      function resetFieldsToDefaults() {
+        if (!current) return;
+        currentValues = defaultsOf(current);
+        var els = fieldsEl.querySelectorAll("[data-key]");
+        Array.prototype.forEach.call(els, function (el) {
+          var k = el.getAttribute("data-key");
+          el.value = currentValues[k];
+        });
+        updatePreview();
+      }
+
+      function renderCount(n) {
+        veil.innerHTML = '<div class="veil-count" aria-hidden="true">' + n + '</div><p class="veil-text">' + n + "초 뒤 미리보기가 가려져요</p>";
+      }
+      function renderVeiled() {
+        veil.innerHTML = '<div class="veil-done">' +
+          '<svg class="glyph" aria-hidden="true"><use href="#glyph-check-circle"></use></svg>' +
+          "<b>가림 처리 완료</b>" +
+          "<p>복사한 프롬프트는 클립보드에 있으니 바로 붙여넣으면 돼요.<br>빈칸은 예시로 되돌려 놨어요.</p>" +
+          '<button class="veil-btn" type="button" id="revealBtn">다시 보기</button>' +
+          "</div>";
+        var rb = veil.querySelector("#revealBtn");
+        if (rb) rb.addEventListener("click", function () { clearVeil(); });
+      }
+
+      function startCountdown() {
+        if (countTimer) { clearInterval(countTimer); countTimer = null; }
+        var n = 3;
+        previewWrap.classList.remove("veiled");
+        previewWrap.classList.add("counting");
+        veil.hidden = false;
+        renderCount(n);
+        countTimer = setInterval(function () {
+          n -= 1;
+          if (n > 0) { renderCount(n); return; }
+          clearInterval(countTimer);
+          countTimer = null;
+          previewWrap.classList.remove("counting");
+          previewWrap.classList.add("veiled");
+          resetFieldsToDefaults();
+          renderVeiled();
+        }, 1000);
+      }
+
+      function openSheet(t) {
+        if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
+        current = t;
+        currentValues = defaultsOf(t);
+        clearVeil();
+        hideManualCopy();
+        fillSheetHeader();
+        fillSheetMedia(t);
+        buildFields();
+        updatePreview();
+        autoSwitch.setAttribute("aria-checked", autoReset ? "true" : "false");
+        overlay.hidden = false;
+        document.body.classList.add("no-scroll");
+        $("#sheetScroll").scrollTop = 0;
+        /* 다음 프레임에 열림 애니메이션 */
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () { overlay.classList.add("open"); });
+        });
+        try { sheet.focus({ preventScroll: true }); } catch (e) {}
+      }
+
+      function closeSheet() {
+        if (overlay.hidden) return;
+        clearVeil();
+        hideManualCopy();
+        overlay.classList.remove("open");
+        document.body.classList.remove("no-scroll");
+        closeTimer = setTimeout(function () {
+          overlay.hidden = true;
+          closeTimer = null;
+        }, 190);
+        current = null;
+      }
+
+      $("#sheetClose").addEventListener("click", closeSheet);
+      overlay.addEventListener("click", function (e) { if (e.target === overlay) closeSheet(); });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && !overlay.hidden) closeSheet();
+      });
+      $("#sheetFav").addEventListener("click", function () {
+        if (current) toggleFav(current.id, null);
+      });
+
+      fieldsEl.addEventListener("input", onFieldChange);
+      fieldsEl.addEventListener("change", onFieldChange);
+      function onFieldChange(e) {
+        var el = e.target.closest ? e.target.closest("[data-key]") : null;
+        if (!el || !current) return;
+        currentValues[el.getAttribute("data-key")] = el.value;
+        if (previewWrap.classList.contains("counting") || previewWrap.classList.contains("veiled")) clearVeil();
+        updatePreview();
+      }
+
+      $("#resetFields").addEventListener("click", function () {
+        clearVeil();
+        resetFieldsToDefaults();
+        showToast("빈칸을 예시 값으로 되돌렸어요");
+      });
+
+      autoSwitch.addEventListener("click", function () {
+        autoReset = !autoReset;
+        autoSwitch.setAttribute("aria-checked", autoReset ? "true" : "false");
+        writeAuto();
+        showToast(autoReset ? "복사 후 자동 초기화를 켰어요" : "복사 후 자동 초기화를 껐어요");
+      });
+
+      var copyBig = $("#copyBig");
+      copyBig.addEventListener("click", function () {
+        if (!current) return;
+        var text = renderPrompt(current, currentValues);
+        copyPrompt(text).then(function (ok) {
+          if (!ok) {
+            showManualCopy(text);
+            showToast("자동 복사가 막혔어요. 아래 글을 길게 눌러 복사해 주세요.");
+            return;
+          }
+          hideManualCopy();
+          flashLabel(copyBig, "복사 완료!");
+          if (autoReset) {
+            startCountdown();
+            showToast("복사 완료! 3초 뒤 미리보기를 가릴게요");
+          } else {
+            showToast("복사 완료! 클립보드에 있어요");
+          }
+        });
+      });
+
+      $("#manualSelect").addEventListener("click", function () {
+        var ta = $("#manualText");
+        if (!ta) return;
+        try { ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length); } catch (e) {}
+        showToast("글을 전체 선택했어요. 복사를 눌러 주세요");
+      });
+
+      /* ── 시작 ── */
+      renderChips();
+      renderGrid();
+      autoSwitch.setAttribute("aria-checked", autoReset ? "true" : "false");
+    })();
+  </script>
+  <!-- PWA 서비스워커 등록 (HTTPS 또는 localhost에서만 시도) -->
+  <script>
+    (function () {
+      "use strict";
+      if (!("serviceWorker" in navigator)) return;
+      var isSecure = window.isSecureContext || location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1";
+      if (!isSecure) return;
+      window.addEventListener("load", function () {
+        navigator.serviceWorker
+          .register("./sw.js", { scope: "./", updateViaCache: "none" })
+          .then(function (reg) {
+            function activateWaiting(worker) {
+              if (worker) worker.postMessage({ type: "SKIP_WAITING" });
+            }
+            // 앞서 설치만 되고 기다리던 새 버전이 있으면 바로 활성화
+            if (reg.waiting) activateWaiting(reg.waiting);
+            reg.addEventListener("updatefound", function () {
+              var installing = reg.installing;
+              if (!installing) return;
+              installing.addEventListener("statechange", function () {
+                if (installing.state === "installed" && navigator.serviceWorker.controller) {
+                  activateWaiting(installing);
+                }
+              });
+            });
+          })
+          .catch(function () {});
+      });
+    })();
+  </script>
+</body>
+</html>
